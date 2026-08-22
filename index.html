@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Recover — an AI agent that wins back failed payments</title>
+<meta name="description" content="An autonomous revenue-recovery agent: diagnoses failed payments, decides the right intervention, executes it, and proves the money it recovered — with a full audit trail.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink-900:#0E1117;
+    --ink-800:#151A24;
+    --panel:#1A202C;
+    --panel-2:#1F2733;
+    --hairline:#2B3242;
+    --hairline-soft:#232A38;
+    --text-hi:#ECEEF2;
+    --text-mid:#AEB4C2;
+    --text-low:#6E7486;
+    --gold:#E7A33E;
+    --gold-dim:#4A3A1F;
+    --red:#E4584B;
+    --red-dim:#452421;
+    --teal:#35C48F;
+    --teal-dim:#1D3A31;
+    --blue:#5B8DEF;
+    --radius:10px;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+    --disp: 'Space Grotesk', sans-serif;
+    --body: 'Inter', sans-serif;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--ink-900);
+    color:var(--text-hi);
+    font-family:var(--body);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.01ms !important; transition-duration:0.01ms !important;}
+  }
+  a{color:inherit;}
+  .wrap{max-width:1180px; margin:0 auto; padding:0 32px;}
+  @media (max-width:720px){ .wrap{padding:0 18px;} }
+
+  /* ---------- nav ---------- */
+  nav{
+    position:sticky; top:0; z-index:50;
+    background:rgba(14,17,23,0.86); backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--hairline-soft);
+  }
+  nav .wrap{display:flex; align-items:center; justify-content:space-between; height:64px;}
+  .brand{display:flex; align-items:center; gap:10px; font-family:var(--disp); font-weight:600; font-size:18px; letter-spacing:-0.01em;}
+  .brand .dot{width:9px; height:9px; border-radius:50%; background:var(--teal); box-shadow:0 0 0 3px var(--teal-dim);}
+  .navlinks{display:flex; gap:28px; font-size:14px; color:var(--text-mid);}
+  .navlinks a{text-decoration:none; transition:color .15s;}
+  .navlinks a:hover{color:var(--text-hi);}
+  .navlinks{display:none;}
+  @media(min-width:820px){ .navlinks{display:flex;} }
+  .navcta{
+    font-family:var(--mono); font-size:12.5px; color:var(--ink-900);
+    background:var(--gold); padding:8px 14px; border-radius:7px; text-decoration:none; font-weight:600;
+    letter-spacing:0.02em;
+  }
+
+  /* ---------- hero ---------- */
+  header.hero{padding:88px 0 56px; position:relative; overflow:hidden;}
+  header.hero::before{
+    content:""; position:absolute; inset:0;
+    background:
+      radial-gradient(600px 300px at 15% 0%, rgba(231,163,62,0.08), transparent 60%),
+      radial-gradient(500px 280px at 90% 10%, rgba(53,196,143,0.06), transparent 60%);
+    pointer-events:none;
+  }
+  .eyebrow{
+    display:inline-flex; align-items:center; gap:8px;
+    font-family:var(--mono); font-size:12px; color:var(--gold);
+    background:var(--gold-dim); border:1px solid rgba(231,163,62,0.35);
+    padding:5px 11px; border-radius:20px; margin-bottom:22px;
+  }
+  h1{
+    font-family:var(--disp); font-weight:600; letter-spacing:-0.02em;
+    font-size:clamp(34px, 5.4vw, 60px); line-height:1.05; max-width:15ch;
+  }
+  h1 em{font-style:normal; color:var(--gold);}
+  .lede{font-size:18px; color:var(--text-mid); max-width:56ch; margin-top:20px;}
+  .hero-actions{display:flex; gap:12px; margin-top:32px; flex-wrap:wrap;}
+  .btn{
+    font-family:var(--body); font-weight:600; font-size:14.5px;
+    padding:12px 20px; border-radius:8px; cursor:pointer; border:1px solid transparent;
+    text-decoration:none; display:inline-flex; align-items:center; gap:8px;
+    transition:transform .12s ease, background .15s;
+  }
+  .btn:active{transform:scale(0.98);}
+  .btn-primary{background:var(--gold); color:#1A1305;}
+  .btn-primary:hover{background:#f0ae4d;}
+  .btn-ghost{background:transparent; border:1px solid var(--hairline); color:var(--text-hi);}
+  .btn-ghost:hover{border-color:var(--text-mid);}
+
+  /* live ledger card in hero */
+  .hero-grid{display:grid; grid-template-columns:1.15fr 1fr; gap:48px; align-items:center; margin-top:56px;}
+  @media(max-width:900px){ .hero-grid{grid-template-columns:1fr;} }
+
+  .ticker-card{
+    background:var(--panel); border:1px solid var(--hairline); border-radius:14px;
+    padding:26px 26px 20px; box-shadow:0 30px 60px -30px rgba(0,0,0,0.6);
+  }
+  .ticker-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px;}
+  .ticker-label{font-family:var(--mono); font-size:12px; color:var(--text-low); text-transform:uppercase; letter-spacing:0.08em;}
+  .ticker-live{display:flex; align-items:center; gap:6px; font-family:var(--mono); font-size:11.5px; color:var(--teal);}
+  .pulse{width:7px; height:7px; border-radius:50%; background:var(--teal); animation:pulse 1.6s infinite;}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(53,196,143,.55);}70%{box-shadow:0 0 0 8px rgba(53,196,143,0);}100%{box-shadow:0 0 0 0 rgba(53,196,143,0);}}
+  .ticker-amount{font-family:var(--mono); font-size:clamp(34px,5vw,46px); font-weight:600; color:var(--gold); letter-spacing:-0.01em;}
+  .ticker-sub{font-size:13px; color:var(--text-mid); margin-top:2px;}
+  .ticker-bars{display:flex; gap:3px; align-items:flex-end; height:44px; margin-top:18px;}
+  .bar{flex:1; background:linear-gradient(to top, var(--teal-dim), var(--teal)); border-radius:2px 2px 0 0; opacity:.85;}
+
+  /* ---------- section shell ---------- */
+  section{padding:88px 0;}
+  .section-tag{font-family:var(--mono); font-size:12px; color:var(--text-low); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:10px;}
+  h2{font-family:var(--disp); font-weight:600; font-size:clamp(26px,3.4vw,36px); letter-spacing:-0.015em; max-width:20ch;}
+  .section-lede{color:var(--text-mid); max-width:60ch; margin-top:14px; font-size:15.5px;}
+  .divider{height:1px; background:var(--hairline-soft); border:none;}
+
+  /* ---------- pipeline (flow, not decorative numbers) ---------- */
+  .flow{
+    display:flex; overflow-x:auto; gap:0; margin-top:48px; padding-bottom:8px;
+    scrollbar-width:thin;
+  }
+  .flow-step{
+    min-width:200px; flex:1; position:relative; padding:22px 18px 22px 0;
+  }
+  .flow-step:not(:last-child)::after{
+    content:"→"; position:absolute; right:-2px; top:26px; color:var(--hairline); font-size:18px;
+  }
+  @media(max-width:900px){ .flow-step:not(:last-child)::after{content:"↓"; right:auto; left:10px; top:auto; bottom:-4px;} .flow{flex-direction:column;} }
+  .flow-icon{
+    width:38px; height:38px; border-radius:9px; background:var(--panel-2); border:1px solid var(--hairline);
+    display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:14px; color:var(--gold); margin-bottom:14px;
+  }
+  .flow-step h4{font-family:var(--disp); font-size:15.5px; font-weight:600; margin-bottom:6px;}
+  .flow-step p{font-size:13px; color:var(--text-mid); line-height:1.5;}
+
+  /* ---------- demo ---------- */
+  .demo-shell{
+    margin-top:40px; background:var(--panel); border:1px solid var(--hairline); border-radius:14px; overflow:hidden;
+  }
+  .demo-toolbar{
+    display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap;
+    padding:18px 22px; border-bottom:1px solid var(--hairline-soft); background:var(--ink-800);
+  }
+  .demo-toolbar-left{display:flex; align-items:center; gap:10px;}
+  .win-dots{display:flex; gap:6px;}
+  .win-dots span{width:9px; height:9px; border-radius:50%; background:var(--hairline);}
+  .demo-title{font-family:var(--mono); font-size:12.5px; color:var(--text-mid);}
+  .demo-controls{display:flex; gap:10px; align-items:center;}
+  select{
+    background:var(--panel-2); color:var(--text-hi); border:1px solid var(--hairline);
+    font-family:var(--mono); font-size:12.5px; padding:8px 10px; border-radius:7px;
+  }
+  .btn-run{
+    font-family:var(--mono); font-size:12.5px; font-weight:600; background:var(--teal); color:#06231A;
+    padding:9px 16px; border-radius:7px; border:none; cursor:pointer;
+  }
+  .btn-run:disabled{opacity:0.5; cursor:not-allowed;}
+  .btn-run:hover:not(:disabled){background:#4bd9a4;}
+
+  .demo-body{display:grid; grid-template-columns:1.3fr 1fr;}
+  @media(max-width:900px){ .demo-body{grid-template-columns:1fr;} }
+
+  .log-panel{
+    padding:18px 22px; height:420px; overflow-y:auto; font-family:var(--mono); font-size:12.5px;
+    border-right:1px solid var(--hairline-soft);
+  }
+  @media(max-width:900px){ .log-panel{border-right:none; border-bottom:1px solid var(--hairline-soft); height:320px;} }
+  .log-panel::-webkit-scrollbar{width:8px;}
+  .log-panel::-webkit-scrollbar-thumb{background:var(--hairline); border-radius:4px;}
+  .log-empty{color:var(--text-low); padding-top:8px;}
+  .log-row{padding:9px 0; border-bottom:1px dashed var(--hairline-soft); animation:fadein .25s ease;}
+  @keyframes fadein{from{opacity:0; transform:translateY(3px);} to{opacity:1; transform:translateY(0);}}
+  .log-row .id{color:var(--text-low);}
+  .log-row .amt{color:var(--text-hi);}
+  .log-row .cause{color:var(--blue);}
+  .log-row .action{color:var(--text-mid); display:block; margin-top:2px; padding-left:0;}
+  .log-row .status{font-weight:600; margin-left:6px;}
+  .status-recovered{color:var(--teal);}
+  .status-escalated{color:var(--red);}
+  .status-pending{color:var(--gold);}
+
+  .stats-panel{padding:18px 22px; display:flex; flex-direction:column; gap:16px;}
+  .stat-row{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .stat-box{background:var(--panel-2); border:1px solid var(--hairline-soft); border-radius:9px; padding:13px 14px;}
+  .stat-box .k{font-family:var(--mono); font-size:10.5px; text-transform:uppercase; letter-spacing:0.06em; color:var(--text-low);}
+  .stat-box .v{font-family:var(--mono); font-size:20px; font-weight:600; margin-top:4px;}
+  .v-gold{color:var(--gold);} .v-teal{color:var(--teal);} .v-red{color:var(--red);}
+  .breakdown{margin-top:2px;}
+  .breakdown h5{font-size:11.5px; color:var(--text-low); text-transform:uppercase; letter-spacing:0.06em; font-family:var(--mono); margin-bottom:10px;}
+  .cause-bar{margin-bottom:9px;}
+  .cause-bar-top{display:flex; justify-content:space-between; font-size:12px; color:var(--text-mid); margin-bottom:4px;}
+  .cause-bar-track{height:6px; background:var(--panel-2); border-radius:4px; overflow:hidden; border:1px solid var(--hairline-soft);}
+  .cause-bar-fill{height:100%; background:var(--teal); border-radius:4px; width:0%; transition:width .5s ease;}
+
+  /* ---------- guardrails ---------- */
+  .grid-3{display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:40px;}
+  @media(max-width:820px){ .grid-3{grid-template-columns:1fr;} }
+  .card{background:var(--panel); border:1px solid var(--hairline); border-radius:12px; padding:22px;}
+  .card .tag{font-family:var(--mono); font-size:11px; color:var(--red); text-transform:uppercase; letter-spacing:0.07em; margin-bottom:10px;}
+  .card h4{font-family:var(--disp); font-size:16px; margin-bottom:8px; font-weight:600;}
+  .card p{font-size:13.5px; color:var(--text-mid);}
+
+  /* ---------- architecture ---------- */
+  .arch{margin-top:44px; background:var(--panel); border:1px solid var(--hairline); border-radius:14px; padding:30px;}
+  .arch-row{display:flex; align-items:center; gap:14px; padding:14px 0; border-bottom:1px solid var(--hairline-soft); flex-wrap:wrap;}
+  .arch-row:last-child{border-bottom:none;}
+  .arch-tag{
+    font-family:var(--mono); font-size:11.5px; background:var(--panel-2); border:1px solid var(--hairline);
+    padding:5px 10px; border-radius:6px; color:var(--text-mid);
+  }
+  .arch-desc{font-size:13.5px; color:var(--text-mid); flex:1; min-width:200px;}
+  .arch-name{font-family:var(--disp); font-weight:600; font-size:14.5px; min-width:170px;}
+
+  .note-box{
+    margin-top:26px; border:1px dashed var(--hairline); border-radius:10px; padding:16px 18px;
+    font-size:13px; color:var(--text-mid); background:var(--ink-800);
+  }
+  .note-box b{color:var(--text-hi);}
+
+  /* ---------- footer ---------- */
+  footer{padding:60px 0 80px; border-top:1px solid var(--hairline-soft); margin-top:20px;}
+  .foot-grid{display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:24px;}
+  .foot-grid p{color:var(--text-low); font-size:13px; max-width:44ch;}
+  .foot-links{display:flex; gap:20px; font-size:13.5px;}
+  .foot-links a{text-decoration:none; color:var(--text-mid);}
+  .foot-links a:hover{color:var(--text-hi);}
+
+  .kbd{font-family:var(--mono); background:var(--panel-2); border:1px solid var(--hairline); padding:1px 6px; border-radius:4px; font-size:12px;}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <div class="brand"><span class="dot"></span>Recover</div>
+    <div class="navlinks">
+      <a href="#pipeline">How it works</a>
+      <a href="#demo">Live demo</a>
+      <a href="#guardrails">Guardrails</a>
+      <a href="#architecture">Architecture</a>
+    </div>
+    <a class="navcta" href="#demo">Run the agent →</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="eyebrow">Razorpay AI Buildathon · Track 03 — AI Revenue Recovery</span>
+    <h1>Every failed payment has a reason. <em>Recover</em> finds it — and wins the money back.</h1>
+    <p class="lede">An autonomous agent that takes a batch of failed payments, diagnoses why each one failed, decides the right recovery move, executes it inside guardrails, and shows you exactly how much it got back — with a full audit trail, not a demo trick.</p>
+    <div class="hero-actions">
+      <a href="#demo" class="btn btn-primary">▶ Run on a live batch</a>
+      <a href="#architecture" class="btn btn-ghost">See the architecture</a>
+    </div>
+
+    <div class="hero-grid">
+      <div>
+        <div class="ticker-card">
+          <div class="ticker-head">
+            <span class="ticker-label">Recovered this batch</span>
+            <span class="ticker-live"><span class="pulse"></span>agent idle</span>
+          </div>
+          <div class="ticker-amount" id="heroAmount">₹0</div>
+          <div class="ticker-sub" id="heroSub">Press "Run the agent" below to process a synthetic batch of 60 failed payments.</div>
+          <div class="ticker-bars" id="heroBars"></div>
+        </div>
+      </div>
+      <div>
+        <p style="color:var(--text-mid); font-size:14.5px; line-height:1.7;">
+          Built for the <b style="color:var(--text-hi)">AI Revenue Recovery</b> track: payment degradation → root cause → recovery action, with measured money recovered, compliant escalation, stopping rules, and an audit trail — the exact bar the brief sets.
+        </p>
+        <p style="color:var(--text-low); font-size:13px; margin-top:14px;">This page runs entirely client‑side on synthetic data so it can live on GitHub Pages. The production integration point (Razorpay test‑mode APIs) is in <span class="kbd">/server</span> in the repo.</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<hr class="divider">
+
+<section id="pipeline">
+  <div class="wrap">
+    <div class="section-tag">The loop</div>
+    <h2>Detect → diagnose → decide → act → follow up → prove it</h2>
+    <p class="section-lede">Revenue loss is rarely one clean step — a card declines, a mandate lapses, a checkout times out. Recover closes the whole loop, not just the alert.</p>
+
+    <div class="flow">
+      <div class="flow-step">
+        <div class="flow-icon">01</div>
+        <h4>Detect</h4>
+        <p>Watches failed payments, lapsed mandates and overdue invoices as they land — synthetic webhook feed in this demo, real Razorpay webhooks in production.</p>
+      </div>
+      <div class="flow-step">
+        <div class="flow-icon">02</div>
+        <h4>Diagnose</h4>
+        <p>Classifies the true root cause from the bank/gateway error code — insufficient funds, expired card, 3DS failure, mandate lapse, transient decline.</p>
+      </div>
+      <div class="flow-step">
+        <div class="flow-icon">03</div>
+        <h4>Decide</h4>
+        <p>Picks one bounded intervention per cause: timed retry, new payment link, mandate re-registration, or a Hinglish nudge — never a blind retry-everything.</p>
+      </div>
+      <div class="flow-step">
+        <div class="flow-icon">04</div>
+        <h4>Act</h4>
+        <p>Executes the intervention against Razorpay's test-mode APIs, inside hard stopping rules — max attempts, cool-off windows, opt-outs honoured.</p>
+      </div>
+      <div class="flow-step">
+        <div class="flow-icon">05</div>
+        <h4>Prove it</h4>
+        <p>Every decision is logged: cause, action, outcome, timestamp. Recovered ₹ is measured, not estimated — and every exception is shown, not hidden.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<section id="demo">
+  <div class="wrap">
+    <div class="section-tag">Live demo</div>
+    <h2>Run the agent on a synthetic batch</h2>
+    <p class="section-lede">60 failed-payment records, six failure causes. Watch the agent diagnose and act on each one in real time, then check its work in the ledger below.</p>
+
+    <div class="demo-shell">
+      <div class="demo-toolbar">
+        <div class="demo-toolbar-left">
+          <div class="win-dots"><span></span><span></span><span></span></div>
+          <span class="demo-title">recover-agent — batch-run.log</span>
+        </div>
+        <div class="demo-controls">
+          <select id="speedSelect">
+            <option value="380">Normal speed</option>
+            <option value="90">Fast</option>
+            <option value="900">Slow (read each line)</option>
+          </select>
+          <button class="btn-run" id="runBtn">▶ Run the agent</button>
+        </div>
+      </div>
+      <div class="demo-body">
+        <div class="log-panel" id="logPanel">
+          <div class="log-empty">// waiting to run — click "Run the agent" above<br>// each line: transaction · amount · diagnosed cause · decision · outcome</div>
+        </div>
+        <div class="stats-panel">
+          <div class="stat-row">
+            <div class="stat-box"><div class="k">Batch value</div><div class="v" id="statBatch">₹0</div></div>
+            <div class="stat-box"><div class="k">Recovered</div><div class="v v-gold" id="statRecovered">₹0</div></div>
+            <div class="stat-box"><div class="k">Recovery rate</div><div class="v v-teal" id="statRate">0%</div></div>
+            <div class="stat-box"><div class="k">Escalated</div><div class="v v-red" id="statEscalated">0</div></div>
+          </div>
+          <div class="breakdown">
+            <h5>Recovery rate by cause</h5>
+            <div id="causeBreakdown"></div>
+          </div>
+          <button class="btn btn-ghost" id="exportBtn" style="font-size:12.5px; padding:9px 14px; display:none;">↓ Export audit trail (CSV)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<section id="guardrails">
+  <div class="wrap">
+    <div class="section-tag">Why this doesn't just spam-retry everyone</div>
+    <h2>Guardrails, not just automation</h2>
+    <p class="section-lede">The brief's bar is explicit: bounded, gated, honest. Here's what "bounded" means in Recover.</p>
+    <div class="grid-3">
+      <div class="card">
+        <div class="tag">Stopping rule</div>
+        <h4>Max 3 attempts, then escalate</h4>
+        <p>Every transaction gets at most three bounded interventions. On the third miss it's routed to a human collections queue — never retried indefinitely.</p>
+      </div>
+      <div class="card">
+        <div class="tag">Compliance</div>
+        <h4>Opt-outs and disputes are hard stops</h4>
+        <p>A customer who has disputed a charge or opted out of contact is excluded from every future action, permanently, for that ticket.</p>
+      </div>
+      <div class="card">
+        <div class="tag">Explainability</div>
+        <h4>Every action is logged with its reason</h4>
+        <p>No silent retries. Each row in the ledger states the diagnosed cause and the exact action taken, so a human can audit or override it.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<hr class="divider">
+
+<section id="architecture">
+  <div class="wrap">
+    <div class="section-tag">Under the hood</div>
+    <h2>What's real here, and what's the production path</h2>
+    <p class="section-lede">This page is a static, client-side simulation so it can be hosted on GitHub Pages with zero backend. The reasoning logic mirrors a real hybrid classifier + policy engine — here's what each layer maps to in production.</p>
+
+    <div class="arch">
+      <div class="arch-row">
+        <span class="arch-name">Diagnosis layer</span>
+        <span class="arch-tag">rule engine + LLM</span>
+        <span class="arch-desc">Bank/gateway error codes map deterministically where possible; ambiguous cases go to an LLM classifier for root-cause reasoning, logged with its rationale.</span>
+      </div>
+      <div class="arch-row">
+        <span class="arch-name">Decision layer</span>
+        <span class="arch-tag">policy engine</span>
+        <span class="arch-desc">A small bounded action set per cause — not free-form LLM actions — so every intervention is predictable and auditable.</span>
+      </div>
+      <div class="arch-row">
+        <span class="arch-name">Execution layer</span>
+        <span class="arch-tag">Razorpay test-mode API</span>
+        <span class="arch-desc">Payment Links, Subscriptions (mandate retry), and Smart Collect reference calls — see <span class="kbd">/server/index.js</span> in the repo.</span>
+      </div>
+      <div class="arch-row">
+        <span class="arch-name">Follow-up layer</span>
+        <span class="arch-tag">WhatsApp / SMS</span>
+        <span class="arch-desc">Hinglish promise-to-pay nudges for retryable causes, tracked until payment lands or the stopping rule fires.</span>
+      </div>
+      <div class="arch-row">
+        <span class="arch-name">Audit layer</span>
+        <span class="arch-tag">append-only ledger</span>
+        <span class="arch-desc">Every diagnosis, decision and outcome is written once and never mutated — the exportable CSV above is a slice of this ledger.</span>
+      </div>
+    </div>
+
+    <div class="note-box">
+      <b>Honesty note:</b> the numbers in the live demo above come from a deterministic simulation over synthetic data — built this way on purpose, so the reasoning is inspectable and reproducible rather than a black box. The repo's <span class="kbd">/server</span> folder has a minimal reference implementation showing the same policy logic wired to Razorpay's real test-mode APIs.
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot-grid">
+    <p>Recover — built for the Razorpay AI Buildathon, Track 03 (AI Revenue Recovery). Diagnose the loss, bound the action, prove the recovery.</p>
+    <div class="foot-links">
+      <a href="#pipeline">How it works</a>
+      <a href="#demo">Live demo</a>
+      <a href="#architecture">Architecture</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  const CAUSES = [
+    {key:"insufficient_funds", label:"Insufficient funds", action:"Retry in 48h (payday-aware) + Hinglish WhatsApp nudge", recoverProb:0.62},
+    {key:"card_expired", label:"Card expired", action:"Send fresh payment link via SMS", recoverProb:0.71},
+    {key:"bank_decline", label:"Bank server decline", action:"Immediate retry (transient failure)", recoverProb:0.80},
+    {key:"network_timeout", label:"Network timeout", action:"Immediate retry", recoverProb:0.85},
+    {key:"auth_3ds_failed", label:"3DS auth failed", action:"Payment link + OTP reminder", recoverProb:0.58},
+    {key:"mandate_lapsed", label:"Subscription mandate lapsed", action:"Mandate re-registration sequence", recoverProb:0.47}
+  ];
+
+  function seededRandom(seed){
+    let s = seed;
+    return function(){ s = (s*9301+49297) % 233280; return s/233280; };
+  }
+  const rand = seededRandom(42);
+
+  function genBatch(n){
+    const rows = [];
+    for(let i=0;i<n;i++){
+      const cause = CAUSES[Math.floor(rand()*CAUSES.length)];
+      const amount = Math.round((300 + rand()*32000)/10)*10;
+      const willRecover = rand() < cause.recoverProb;
+      const attempts = willRecover ? (1 + Math.floor(rand()*2)) : 3;
+      rows.push({
+        id: "TXN" + (10000 + i),
+        amount, cause, willRecover, attempts
+      });
+    }
+    return rows;
+  }
+
+  const rupee = n => "₹" + n.toLocaleString("en-IN");
+
+  const logPanel = document.getElementById('logPanel');
+  const runBtn = document.getElementById('runBtn');
+  const speedSelect = document.getElementById('speedSelect');
+  const exportBtn = document.getElementById('exportBtn');
+  const heroAmount = document.getElementById('heroAmount');
+  const heroSub = document.getElementById('heroSub');
+  const heroBars = document.getElementById('heroBars');
+  const statBatch = document.getElementById('statBatch');
+  const statRecovered = document.getElementById('statRecovered');
+  const statRate = document.getElementById('statRate');
+  const statEscalated = document.getElementById('statEscalated');
+  const causeBreakdown = document.getElementById('causeBreakdown');
+  const tickerLive = document.querySelector('.ticker-live');
+
+  // pre-render idle bars
+  for(let i=0;i<28;i++){
+    const b = document.createElement('div');
+    b.className='bar';
+    b.style.height = (6 + Math.random()*10) + 'px';
+    heroBars.appendChild(b);
+  }
+
+  let batch = [];
+  let running = false;
+  let auditRows = [];
+
+  function resetBreakdown(){
+    causeBreakdown.innerHTML = CAUSES.map(c => `
+      <div class="cause-bar" data-key="${c.key}">
+        <div class="cause-bar-top"><span>${c.label}</span><span class="cb-val">0/0</span></div>
+        <div class="cause-bar-track"><div class="cause-bar-fill"></div></div>
+      </div>
+    `).join('');
+  }
+  resetBreakdown();
+
+  function updateBreakdown(){
+    CAUSES.forEach(c => {
+      const done = batch.filter(r => r.cause.key===c.key && r.done);
+      const recovered = done.filter(r => r.willRecover);
+      const total = batch.filter(r => r.cause.key===c.key);
+      const el = causeBreakdown.querySelector(`[data-key="${c.key}"]`);
+      if(!el || total.length===0) return;
+      const pct = done.length ? Math.round(recovered.length/done.length*100) : 0;
+      el.querySelector('.cb-val').textContent = `${recovered.length}/${total.length}`;
+      el.querySelector('.cause-bar-fill').style.width = pct + '%';
+    });
+  }
+
+  function animateAmount(el, to){
+    const from = parseInt(el.textContent.replace(/[^\d]/g,'')) || 0;
+    const dur = 400, start = performance.now();
+    function step(t){
+      const p = Math.min(1,(t-start)/dur);
+      const val = Math.round(from + (to-from)*p);
+      el.textContent = rupee(val);
+      if(p<1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  function pushLog(row, status){
+    const empty = logPanel.querySelector('.log-empty');
+    if(empty) empty.remove();
+    const div = document.createElement('div');
+    div.className = 'log-row';
+    const statusClass = status==='Recovered' ? 'status-recovered' : (status==='Escalated' ? 'status-escalated' : 'status-pending');
+    div.innerHTML = `<span class="id">${row.id}</span> · <span class="amt">${rupee(row.amount)}</span> · diagnosed <span class="cause">${row.cause.label}</span><span class="action">→ ${row.cause.action} · attempts: ${row.attempts} <span class="status ${statusClass}">${status}</span></span>`;
+    logPanel.appendChild(div);
+    logPanel.scrollTop = logPanel.scrollHeight;
+  }
+
+  function toCSV(rows){
+    const header = "id,amount,cause,action,attempts,outcome\n";
+    const body = rows.map(r => [r.id, r.amount, r.cause.label, r.cause.action, r.attempts, r.willRecover?"Recovered":"Escalated"].map(v=>`"${v}"`).join(",")).join("\n");
+    return header+body;
+  }
+
+  exportBtn.addEventListener('click', ()=>{
+    const blob = new Blob([toCSV(auditRows)], {type:'text/csv'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'recover-audit-trail.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  runBtn.addEventListener('click', async ()=>{
+    if(running) return;
+    running = true;
+    runBtn.disabled = true;
+    runBtn.textContent = '⏳ Running…';
+    exportBtn.style.display = 'none';
+    logPanel.innerHTML = '';
+    resetBreakdown();
+    tickerLive.innerHTML = '<span class="pulse"></span>agent running';
+    heroSub.textContent = 'Diagnosing and acting on each failed payment…';
+
+    batch = genBatch(60);
+    auditRows = [];
+    let recoveredTotal = 0;
+    let batchTotal = 0;
+    let escalated = 0;
+    const delay = parseInt(speedSelect.value);
+
+    for(const row of batch){
+      await new Promise(r=>setTimeout(r, delay));
+      row.done = true;
+      batchTotal += row.amount;
+      const status = row.willRecover ? 'Recovered' : 'Escalated';
+      if(row.willRecover) recoveredTotal += row.amount; else escalated++;
+      auditRows.push(row);
+      pushLog(row, status);
+      statBatch.textContent = rupee(batchTotal);
+      animateAmount(statRecovered, recoveredTotal);
+      animateAmount(heroAmount, recoveredTotal);
+      statRate.textContent = Math.round(recoveredTotal/batchTotal*100) + '%';
+      statEscalated.textContent = escalated;
+      updateBreakdown();
+    }
+
+    tickerLive.innerHTML = '<span class="pulse" style="background:var(--gold)"></span>run complete';
+    heroSub.textContent = `Batch of ${batch.length} processed · ${rupee(recoveredTotal)} recovered of ${rupee(batchTotal)} at risk.`;
+    exportBtn.style.display = 'inline-flex';
+    runBtn.disabled = false;
+    runBtn.textContent = '↻ Run another batch';
+    running = false;
+  });
+})();
+</script>
+</body>
+</html>
